@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Skills × Connectors 工作流程自動化實戰課</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700;900&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0A0F1E;
+  --surface:#0E1628;
+  --surface2:#131D34;
+  --ink:#F2EFE6;
+  --muted:#8B95AE;
+  --gold:#E5B84B;         /* Skills = 腦 */
+  --gold-soft:rgba(229,184,75,.14);
+  --cyan:#4FC8D8;         /* Connectors = 手 */
+  --cyan-soft:rgba(79,200,216,.13);
+  --line:rgba(139,149,174,.18);
+  --danger:#E56B5B;
+  --serif:'Noto Serif TC',serif;
+  --sans:'Noto Sans TC',sans-serif;
+  --mono:'JetBrains Mono',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--sans);font-weight:300}
+button{font-family:inherit}
+
+/* ---------- deck chrome ---------- */
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--gold),var(--cyan));width:0;z-index:60;transition:width .45s cubic-bezier(.4,0,.2,1)}
+#hud{position:fixed;bottom:22px;right:28px;z-index:60;display:flex;align-items:center;gap:14px;font-family:var(--mono);font-size:12px;color:var(--muted)}
+#hud .count b{color:var(--ink);font-weight:600}
+#hud .navbtn{background:var(--surface2);border:1px solid var(--line);color:var(--ink);width:34px;height:34px;border-radius:8px;cursor:pointer;font-size:15px;display:grid;place-items:center;transition:.2s}
+#hud .navbtn:hover{border-color:var(--gold);color:var(--gold);transform:translateY(-1px)}
+#hint{position:fixed;bottom:22px;left:28px;z-index:60;font-family:var(--mono);font-size:11px;color:var(--muted);opacity:.75}
+@media(max-width:700px){#hint{display:none}}
+
+/* ---------- slides ---------- */
+.slide{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;padding:6vh 8vw;opacity:0;visibility:hidden;transform:translateY(26px);transition:opacity .55s ease,transform .55s ease,visibility 0s .55s;overflow-y:auto}
+.slide.active{opacity:1;visibility:visible;transform:translateY(0);transition:opacity .55s ease,transform .55s ease}
+.slide.prev{transform:translateY(-26px)}
+
+/* entrance animation for elements */
+.a{opacity:0;transform:translateY(18px)}
+.slide.active .a{animation:rise .65s cubic-bezier(.22,.9,.3,1) forwards;animation-delay:calc(var(--d,0)*0.12s + .1s)}
+@keyframes rise{to{opacity:1;transform:translateY(0)}}
+
+/* eyebrow / section tag */
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:12px;margin-bottom:26px}
+.eyebrow::before{content:"";width:34px;height:1px;background:var(--gold)}
+.eyebrow.c::before{background:var(--cyan)}
+.eyebrow .no{color:var(--gold);font-weight:600}
+.eyebrow.c .no{color:var(--cyan)}
+
+h1{font-family:var(--serif);font-weight:900;font-size:clamp(34px,5.6vw,72px);line-height:1.18;letter-spacing:.01em}
+h2{font-family:var(--serif);font-weight:900;font-size:clamp(28px,4.2vw,52px);line-height:1.22;margin-bottom:28px}
+h3{font-family:var(--serif);font-weight:700;font-size:clamp(17px,1.6vw,21px)}
+.lead{font-size:clamp(15px,1.5vw,19px);color:var(--muted);line-height:1.9;max-width:64ch}
+.gold{color:var(--gold)}.cy{color:var(--cyan)}
+.mark{background:linear-gradient(transparent 62%,var(--gold-soft) 62%);padding:0 2px}
+
+/* cards */
+.grid{display:grid;gap:18px;margin-top:8px}
+.g2{grid-template-columns:repeat(2,1fr)}
+.g3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:820px){.g2,.g3{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:26px 24px;position:relative;transition:.25s}
+.card:hover{transform:translateY(-3px);border-color:rgba(229,184,75,.45)}
+.card.c:hover{border-color:rgba(79,200,216,.5)}
+.card .tag{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--gold);display:block;margin-bottom:12px}
+.card.c .tag{color:var(--cyan)}
+.card p{color:var(--muted);font-size:14.5px;line-height:1.85;margin-top:8px}
+.card h3{margin-bottom:2px}
+
+/* step list */
+.steps{counter-reset:s;display:flex;flex-direction:column;gap:14px;margin-top:6px}
+.step{display:flex;gap:18px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 22px}
+.step::before{counter-increment:s;content:counter(s,decimal-leading-zero);font-family:var(--mono);font-size:13px;color:var(--cyan);font-weight:600;padding-top:3px;flex:none}
+.step.gold::before{color:var(--gold)}
+.step div{line-height:1.75;font-size:15.5px}
+.step small{color:var(--muted);display:block;font-size:13.5px;margin-top:2px}
+
+/* prompt bubble */
+.prompt{background:var(--surface2);border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:10px;padding:16px 20px;font-size:15px;line-height:1.8;margin-top:16px;max-width:60ch}
+.prompt.gold{border-left-color:var(--gold)}
+.prompt::before{content:"💬 課堂示範 Prompt";display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.2em;color:var(--muted);margin-bottom:8px}
+
+/* code block */
+.code{background:#0A1222;border:1px solid var(--line);border-radius:12px;padding:22px 24px;font-family:var(--mono);font-size:13.5px;line-height:1.95;overflow-x:auto;margin-top:14px}
+.code .k{color:var(--cyan)}.code .v{color:var(--gold)}.code .cmt{color:#5E6A88}
+
+/* compare good/bad */
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:14px}
+@media(max-width:820px){.vs{grid-template-columns:1fr}}
+.vs .box{border-radius:12px;padding:20px 22px;font-size:14.5px;line-height:1.8}
+.vs .bad{background:rgba(229,107,91,.07);border:1px solid rgba(229,107,91,.3)}
+.vs .good{background:rgba(79,200,216,.06);border:1px solid rgba(79,200,216,.35)}
+.vs .lbl{font-family:var(--mono);font-size:11px;letter-spacing:.2em;display:block;margin-bottom:10px}
+.vs .bad .lbl{color:var(--danger)}.vs .good .lbl{color:var(--cyan)}
+
+/* table */
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14.5px}
+th{font-family:var(--mono);font-size:11.5px;letter-spacing:.15em;color:var(--muted);text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:400}
+td{padding:13px 14px;border-bottom:1px solid rgba(139,149,174,.1);line-height:1.7}
+td:first-child{color:var(--gold);font-weight:500}
+
+/* cover flow line */
+.flowline{position:absolute;inset:0;pointer-events:none;opacity:.5}
+.flowline path{fill:none;stroke-width:1.5;stroke-dasharray:6 10;animation:dash 22s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-640}}
+
+/* pulse node */
+.node{width:14px;height:14px;border-radius:50%;position:relative;flex:none}
+.node::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:1.5px solid currentColor;opacity:.5;animation:pulse 2.2s ease-out infinite}
+@keyframes pulse{0%{transform:scale(.5);opacity:.7}100%{transform:scale(1.5);opacity:0}}
+
+/* pipeline (slide 18) */
+.pipe{display:flex;align-items:center;gap:0;margin:34px 0 20px;flex-wrap:wrap}
+.pipe .pnode{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 24px;text-align:center;min-width:170px}
+.pipe .pnode .ic{font-size:30px;display:block;margin-bottom:10px}
+.pipe .pnode b{font-size:15px;font-weight:500;display:block}
+.pipe .pnode small{color:var(--muted);font-size:12.5px;display:block;margin-top:5px;line-height:1.6}
+.pipe .arrow{flex:1;min-width:60px;height:2px;background:linear-gradient(90deg,var(--cyan),var(--gold));position:relative;margin:0 6px}
+.pipe .arrow::before{content:"";position:absolute;top:-4px;left:0;width:10px;height:10px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan);animation:travel 2.6s linear infinite}
+@keyframes travel{0%{left:0;background:var(--cyan)}100%{left:calc(100% - 10px);background:var(--gold)}}
+@media(max-width:900px){.pipe{flex-direction:column;gap:14px}.pipe .arrow{width:2px;height:44px;min-width:0;flex:none;background:linear-gradient(180deg,var(--cyan),var(--gold))}.pipe .arrow::before{animation:traveldown 2.6s linear infinite;left:-4px}@keyframes traveldown{0%{top:0}100%{top:calc(100% - 10px)}}}
+
+/* brain-hand diagram (slide 7) */
+.duo{display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;gap:26px;margin-top:20px}
+@media(max-width:820px){.duo{grid-template-columns:1fr}}
+.duo .half{border-radius:16px;padding:30px 28px;text-align:center}
+.duo .skill{background:var(--gold-soft);border:1px solid rgba(229,184,75,.4)}
+.duo .conn{background:var(--cyan-soft);border:1px solid rgba(79,200,216,.4)}
+.duo .big{font-size:52px;display:block;margin-bottom:12px;animation:float 3.4s ease-in-out infinite}
+.duo .conn .big{animation-delay:1.7s}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.duo .plus{display:grid;place-items:center;font-family:var(--serif);font-size:44px;color:var(--muted);font-weight:900}
+.duo p{color:var(--muted);font-size:14.5px;line-height:1.8;margin-top:10px}
+
+/* checklist */
+.check{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+.check .it{display:flex;gap:14px;align-items:flex-start;font-size:16px;line-height:1.75;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 20px}
+.check .it::before{content:"☐";color:var(--gold);font-size:19px;flex:none}
+
+/* kicker footer inside slide */
+.kicker{margin-top:34px;font-size:14px;color:var(--muted);border-top:1px solid var(--line);padding-top:16px;line-height:1.8}
+.kicker b{color:var(--gold);font-weight:500}
+
+/* cover specifics */
+#s1{align-items:flex-start}
+#s1 .brand{font-family:var(--mono);letter-spacing:.32em;font-size:13px;color:var(--cyan);margin-bottom:30px}
+#s1 .sub{margin-top:26px;font-size:clamp(15px,1.6vw,20px);color:var(--muted);line-height:1.9}
+#s1 .meta{margin-top:46px;display:flex;gap:34px;font-family:var(--mono);font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+#s1 .meta span b{color:var(--ink);font-weight:600}
+.pillrow{display:flex;gap:12px;margin-top:34px;flex-wrap:wrap}
+.pill{font-family:var(--mono);font-size:12.5px;padding:9px 18px;border-radius:100px;border:1px solid}
+.pill.g{color:var(--gold);border-color:rgba(229,184,75,.5);background:var(--gold-soft)}
+.pill.c{color:var(--cyan);border-color:rgba(79,200,216,.5);background:var(--cyan-soft)}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .a{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+<div id="hint">← → 方向鍵 / 空白鍵 翻頁 · F 全螢幕</div>
+<div id="hud">
+  <button class="navbtn" id="btnPrev" aria-label="上一頁">‹</button>
+  <span class="count"><b id="cur">1</b> / <span id="total">22</span></span>
+  <button class="navbtn" id="btnNext" aria-label="下一頁">›</button>
+</div>
+
+<!-- ═══════════ 01 封面 ═══════════ -->
+<section class="slide" id="s1">
+  <svg class="flowline" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M-40,720 C300,690 420,540 720,560 S1140,700 1500,610" stroke="#E5B84B"/>
+    <path d="M-40,790 C360,760 520,640 820,660 S1200,780 1500,700" stroke="#4FC8D8"/>
+  </svg>
+  <div class="brand a" style="--d:0">電商神助手 × AI 實戰系列</div>
+  <h1 class="a" style="--d:1">讓 AI 接手你的日常：<br>Claude <span class="gold">Skills</span> × <span class="cy">Connectors</span><br>工作流程自動化實戰</h1>
+  <p class="sub a" style="--d:2">不寫程式，也能把「你的 SOP」和「你的工具」交給 AI 自動執行。</p>
+  <div class="pillrow a" style="--d:3">
+    <span class="pill g">Skills — 教 AI 你的做事方法</span>
+    <span class="pill c">Connectors — 讓 AI 連上你的工具</span>
+  </div>
+  <div class="meta a" style="--d:4">
+    <span>講師 <b>大軍</b></span><span>時長 <b>120 分鐘</b></span><span>形式 <b>示範＋實作</b></span>
+  </div>
+</section>
+
+<!-- ═══════════ 02 痛點 ═══════════ -->
+<section class="slide" id="s2">
+  <div class="eyebrow a" style="--d:0"><span class="no">01</span>為什麼要學這堂課</div>
+  <h2 class="a" style="--d:1">你是不是每天都在做這些事？</h2>
+  <div class="grid g3">
+    <div class="card a" style="--d:2"><span class="tag">重複教學</span><h3>每次都要重新教 AI</h3><p>品牌色碼、回覆語氣、報價規則……每開一個新對話就要貼一次超長 Prompt。</p></div>
+    <div class="card a" style="--d:3"><span class="tag">人肉搬運</span><h3>複製貼上到手軟</h3><p>把 Gmail 信件、試算表資料一段一段貼進對話框，AI 還沒開始工作你已經累了。</p></div>
+    <div class="card a" style="--d:4"><span class="tag">成果卡關</span><h3>產出還要自己重排</h3><p>AI 給的是文字，你還得自己貼進 Word、Excel、簡報，重新排版一遍。</p></div>
+  </div>
+  <p class="kicker a" style="--d:5">這三個痛點，今天用 <b>兩個功能</b> 一次解決。</p>
+</section>
+
+<!-- ═══════════ 03 成果預告 ═══════════ -->
+<section class="slide" id="s3">
+  <div class="eyebrow a" style="--d:0"><span class="no">02</span>今天學完你能做到</div>
+  <h2 class="a" style="--d:1">一句話，讓 Claude 完成一條龍</h2>
+  <div class="prompt a" style="--d:2">「幫我讀取本週 Gmail 裡的客戶詢價信，依照我們的報價 SOP 整理成回覆草稿，並產出一份 Word 報價單。」</div>
+  <div class="steps" style="margin-top:26px">
+    <div class="step a" style="--d:3"><div>Claude 自動讀取 Gmail<small>透過 Connector，不用複製貼上</small></div></div>
+    <div class="step gold a" style="--d:4"><div>套用你的報價 SOP 與品牌語氣<small>透過 Skill，不用重新教</small></div></div>
+    <div class="step gold a" style="--d:5"><div>直接產出排版好的 Word 檔<small>透過內建文件 Skill，開檔即用</small></div></div>
+  </div>
+</section>
+
+<!-- ═══════════ 04 生態全景 ═══════════ -->
+<section class="slide" id="s4">
+  <div class="eyebrow a" style="--d:0"><span class="no">03</span>觀念建立</div>
+  <h2 class="a" style="--d:1">Claude 擴充生態全景圖</h2>
+  <p class="lead a" style="--d:2">三種擴充方式，統一收在 <span class="mark">claude.ai/directory</span> 目錄裡：</p>
+  <div class="grid g3" style="margin-top:26px">
+    <div class="card a" style="--d:3"><span class="tag">SKILLS</span><h3>教 Claude 怎麼做事</h3><p>把你的 SOP、規範、範本打包成「技能包」，任務相關時自動載入。</p></div>
+    <div class="card c a" style="--d:4"><span class="tag">CONNECTORS</span><h3>連接你的工具</h3><p>數百個經驗證的整合：Gmail、日曆、Drive、Notion、Slack……讓 Claude 直接讀寫資料。</p></div>
+    <div class="card a" style="--d:5"><span class="tag" style="color:var(--muted)">PLUGINS</span><h3>整套職能套件</h3><p>把 Skills + Connectors 打包成完整部門工具組（今天先了解概念即可）。</p></div>
+  </div>
+</section>
+
+<!-- ═══════════ 05 Skills 是什麼 ═══════════ -->
+<section class="slide" id="s5">
+  <div class="eyebrow a" style="--d:0"><span class="no">04</span>Skills 概念</div>
+  <h2 class="a" style="--d:1">Skill＝一本交給 AI 的<span class="gold">員工手冊</span></h2>
+  <p class="lead a" style="--d:2">想像一個資料夾，裡面裝著執行某項任務的完整說明書：指令、範例、參考資料、甚至腳本。Claude 偵測到相關任務時，會<span class="mark">自動翻開這本手冊照著做</span>。</p>
+  <div class="grid g2" style="margin-top:26px">
+    <div class="card a" style="--d:3"><span class="tag">範例</span><h3>「品牌回覆語氣」Skill</h3><p>裝著你的品牌用語、禁用詞、簽名檔格式。之後所有客服回覆自動符合規範，不用每次提醒。</p></div>
+    <div class="card a" style="--d:4"><span class="tag">範例</span><h3>「報價單 SOP」Skill</h3><p>裝著計價邏輯、折扣規則、報價單版型。說「幫這個客戶報價」就照規矩產出。</p></div>
+  </div>
+  <p class="kicker a" style="--d:5">重點：<b>寫一次，之後每個對話都自動生效。</b></p>
+</section>
+
+<!-- ═══════════ 06 Connectors 是什麼 ═══════════ -->
+<section class="slide" id="s6">
+  <div class="eyebrow c a" style="--d:0"><span class="no">05</span>Connectors 概念</div>
+  <h2 class="a" style="--d:1">Connector＝給 AI 一把<span class="cy">工具鑰匙</span></h2>
+  <p class="lead a" style="--d:2">經過驗證的 MCP 整合（Model Context Protocol，AI 界的 USB 標準），讓 Claude 安全地連上你授權的服務，<span class="mark">即時讀取、甚至操作資料</span>。</p>
+  <div class="grid g2" style="margin-top:26px">
+    <div class="card c a" style="--d:3"><span class="tag">以前</span><h3>人肉搬運</h3><p>打開 Gmail → 複製信件 → 貼到 Claude → 請它分析 → 複製結果 → 貼回去回信。</p></div>
+    <div class="card c a" style="--d:4"><span class="tag">現在</span><h3>直接下指令</h3><p>「幫我整理本週未回的重要信件」——Claude 自己去讀收件匣，直接給你結果。</p></div>
+  </div>
+  <p class="kicker a" style="--d:5">鑰匙<b>由你決定給不給、給多大</b>——授權範圍完全自己控制。</p>
+</section>
+
+<!-- ═══════════ 07 手+腦 ═══════════ -->
+<section class="slide" id="s7">
+  <div class="eyebrow a" style="--d:0"><span class="no">06</span>核心心法</div>
+  <h2 class="a" style="--d:1">一句話記住兩者的分工</h2>
+  <div class="duo">
+    <div class="half skill a" style="--d:2">
+      <span class="big">🧠</span>
+      <h3 class="gold">Skill 給 Claude「腦」</h3>
+      <p>知道<b style="color:var(--ink);font-weight:500">怎麼</b>處理——你的 SOP、規範、判斷邏輯</p>
+    </div>
+    <div class="plus a" style="--d:3">＋</div>
+    <div class="half conn a" style="--d:4">
+      <span class="big">🤲</span>
+      <h3 class="cy">Connector 給 Claude「手」</h3>
+      <p>能夠<b style="color:var(--ink);font-weight:500">碰到</b>資料——你的信箱、雲端、行事曆</p>
+    </div>
+  </div>
+  <p class="kicker a" style="--d:5;text-align:center"><b>手＋腦合起來，才是真正的工作流程自動化。</b></p>
+</section>
+
+<!-- ═══════════ 08 Directory ═══════════ -->
+<section class="slide" id="s8">
+  <div class="eyebrow c a" style="--d:0"><span class="no">07</span>Connectors 實作</div>
+  <h2 class="a" style="--d:1">第一步：打開 Directory</h2>
+  <div class="steps">
+    <div class="step a" style="--d:2"><div>登入 Claude → 進入 <b style="font-weight:500">設定（Settings）</b> → 找到 <b style="font-weight:500">Connectors</b><small>或直接前往 claude.ai/directory 瀏覽完整目錄</small></div></div>
+    <div class="step a" style="--d:3"><div>瀏覽分類，找到你要的服務，點 <b style="font-weight:500">Connect</b><small>目錄有數百個經 Anthropic 驗證的整合，每週持續增加</small></div></div>
+    <div class="step a" style="--d:4"><div>跳轉到該服務的 OAuth 授權頁 → 登入 → 確認權限範圍 → 授權<small>整個流程約 1–3 分鐘</small></div></div>
+    <div class="step a" style="--d:5"><div>回到 Claude，看到「已連線」→ 開新對話直接測試<small>先用簡單指令確認 Connector 抓得到正確資料</small></div></div>
+  </div>
+</section>
+
+<!-- ═══════════ 09 Demo 1 Gmail ═══════════ -->
+<section class="slide" id="s9">
+  <div class="eyebrow c a" style="--d:0"><span class="no">08</span>現場示範 ①</div>
+  <h2 class="a" style="--d:1">Gmail Connector：<span class="cy">信箱秘書</span></h2>
+  <div class="prompt a" style="--d:2">「幫我整理本週還沒回覆的重要信件，依急迫程度排序，並各給我一句建議回覆方向。」</div>
+  <div class="grid g3" style="margin-top:24px">
+    <div class="card c a" style="--d:3"><span class="tag">觀察重點 1</span><h3>不用貼任何信件</h3><p>Claude 自己搜尋、讀取、篩選。</p></div>
+    <div class="card c a" style="--d:4"><span class="tag">觀察重點 2</span><h3>可以追問</h3><p>「第二封幫我起草回覆」——延續同一個對話往下做。</p></div>
+    <div class="card c a" style="--d:5"><span class="tag">觀察重點 3</span><h3>寄出前會確認</h3><p>草稿由你過目、你按送出，主導權在你手上。</p></div>
+  </div>
+</section>
+
+<!-- ═══════════ 10 Demo 2 Drive ═══════════ -->
+<section class="slide" id="s10">
+  <div class="eyebrow c a" style="--d:0"><span class="no">09</span>現場示範 ②</div>
+  <h2 class="a" style="--d:1">Google Drive Connector：<span class="cy">雲端資料庫</span></h2>
+  <div class="prompt a" style="--d:2">「到我的雲端硬碟找出上一季的營收報表，摘要三個重點，並跟前一季比較變化。」</div>
+  <div class="grid g2" style="margin-top:24px">
+    <div class="card c a" style="--d:3"><span class="tag">適用場景</span><h3>找檔案＋讀內容一次完成</h3><p>合約、報表、會議記錄——不記得放哪也沒關係，用描述的就能找到。</p></div>
+    <div class="card c a" style="--d:4"><span class="tag">進階玩法</span><h3>跨檔案彙整</h3><p>「把這三份客戶提案的共同點整理成一頁比較表」——多檔案交叉分析。</p></div>
+  </div>
+</section>
+
+<!-- ═══════════ 11 權限安全 ═══════════ -->
+<section class="slide" id="s11">
+  <div class="eyebrow c a" style="--d:0"><span class="no">10</span>安全觀念</div>
+  <h2 class="a" style="--d:1">授權三原則：安心用才敢用</h2>
+  <div class="steps">
+    <div class="step a" style="--d:2"><div><b style="font-weight:500">最小權限</b>——只授權需要的範圍<small>只需要「讀信」就不要給「寄信」；授權頁會列出每一項權限，看清楚再按。</small></div></div>
+    <div class="step a" style="--d:3"><div><b style="font-weight:500">隨時可撤</b>——連線不是永久的<small>在 Claude 設定或該服務的帳號安全頁，隨時可以中斷授權。</small></div></div>
+    <div class="step a" style="--d:4"><div><b style="font-weight:500">關鍵動作人工確認</b>——寄信、刪除由你按<small>Claude 準備好草稿，最後一步留給人。教學員養成「AI 起草、人核准」的習慣。</small></div></div>
+  </div>
+  <p class="kicker a" style="--d:5">給企業學員：第三方 Connector 各有自己的服務條款與隱私政策，授權時會一併呈現，<b>公司資料連接前先確認內規</b>。</p>
+</section>
+
+<!-- ═══════════ 12 推薦清單 ═══════════ -->
+<section class="slide" id="s12">
+  <div class="eyebrow c a" style="--d:0"><span class="no">11</span>推薦清單</div>
+  <h2 class="a" style="--d:1">中小企業先裝這 5 個就夠</h2>
+  <div class="a" style="--d:2">
+  <table>
+    <tr><th>Connector</th><th>一句話用途</th><th>殺手級指令範例</th></tr>
+    <tr><td>Gmail</td><td>信箱整理、草稿回覆</td><td>「整理本週未回的重要信件」</td></tr>
+    <tr><td>Google 日曆</td><td>行程查詢、會議安排</td><td>「下週找一個大家都有空的兩小時」</td></tr>
+    <tr><td>Google Drive</td><td>找檔案、讀內容、彙整</td><td>「找出 Q2 報表摘要三個重點」</td></tr>
+    <tr><td>Notion</td><td>知識庫、專案文件</td><td>「把這次會議結論寫進專案頁面」</td></tr>
+    <tr><td>Slack</td><td>訊息摘要、代擬回覆</td><td>「摘要 #客服 頻道今天的重點」</td></tr>
+  </table>
+  </div>
+  <p class="kicker a" style="--d:3">原則：<b>從你每天打開超過三次的工具開始裝</b>，最有感。</p>
+</section>
+
+<!-- ═══════════ 13 內建 Skills ═══════════ -->
+<section class="slide" id="s13">
+  <div class="eyebrow a" style="--d:0"><span class="no">12</span>Skills 實作</div>
+  <h2 class="a" style="--d:1">先體驗：官方內建文件 Skills</h2>
+  <p class="lead a" style="--d:2">不用安裝任何東西——這四個 Skill 已經在幫你工作，直接開口就能用：</p>
+  <div class="grid g2" style="margin-top:24px">
+    <div class="card a" style="--d:3"><span class="tag">PPTX</span><h3>簡報檔</h3><p>「幫我把這份大綱做成 10 頁簡報」→ 直接下載 .pptx 開檔。</p></div>
+    <div class="card a" style="--d:4"><span class="tag">XLSX</span><h3>試算表</h3><p>「把這些報價整理成 Excel，加上總計公式」→ 公式真的能動。</p></div>
+    <div class="card a" style="--d:5"><span class="tag">DOCX</span><h3>Word 文件</h3><p>「產出正式版合約 Word 檔，含頁碼與標題樣式」。</p></div>
+    <div class="card a" style="--d:6"><span class="tag">PDF</span><h3>PDF 處理</h3><p>讀取、合併、拆分、填表單——PDF 大小事一句話搞定。</p></div>
+  </div>
+</section>
+
+<!-- ═══════════ 14 SKILL.md 結構 ═══════════ -->
+<section class="slide" id="s14">
+  <div class="eyebrow a" style="--d:0"><span class="no">13</span>自訂 Skill</div>
+  <h2 class="a" style="--d:1">解剖一個 Skill：SKILL.md</h2>
+  <p class="lead a" style="--d:2">一個 Skill 就是一個資料夾，核心是一份 <span class="mark">SKILL.md</span> 說明書：</p>
+  <div class="code a" style="--d:3"><span class="cmt">---</span>
+<span class="k">name:</span> <span class="v">quote-sop</span>
+<span class="k">description:</span> <span class="v">依電商神助手報價規則產出報價單。當使用者要求
+  「報價」「估價」時使用。輸出含品項、單價、折扣的 Word 報價單。</span>
+<span class="cmt">---</span>
+
+<span class="cmt"># 報價 SOP</span>
+1. 基本時薪與各服務級距（附價目表）
+2. 折扣規則：BNI 會員 9 折、舊客戶回購 95 折
+3. 報價單版型：公司抬頭、有效期限 14 天、匯款資訊</div>
+  <p class="kicker a" style="--d:4">Claude 平時只讀 <b>name 和 description</b> 兩欄，任務匹配時才載入完整內容——所以 description 是靈魂。</p>
+</section>
+
+<!-- ═══════════ 15 description 三要素 ═══════════ -->
+<section class="slide" id="s15">
+  <div class="eyebrow a" style="--d:0"><span class="no">14</span>撰寫技巧</div>
+  <h2 class="a" style="--d:1">description 黃金三要素</h2>
+  <p class="lead a" style="--d:2">建議 30–100 字，必須回答三個問題：<span class="gold">做什麼</span>・<span class="gold">何時用</span>・<span class="gold">輸出什麼</span></p>
+  <div class="vs">
+    <div class="box bad a" style="--d:3"><span class="lbl">✕ 太模糊，不會被觸發</span>「幫忙處理報價相關的事情。」<br><br>Claude 無法判斷什麼情境該啟動、產出長什麼樣。</div>
+    <div class="box good a" style="--d:4"><span class="lbl">✓ 三要素齊全</span>「依公司報價規則計算並產出報價單（做什麼）。當使用者提到報價、估價、詢價時使用（何時用）。輸出含品項明細與折扣的 Word 報價單（輸出什麼）。」</div>
+  </div>
+  <p class="kicker a" style="--d:5">偷吃步：官方 GitHub（anthropics/skills）的十幾個 Skill，description 都是<b>現成好範本</b>。</p>
+</section>
+
+<!-- ═══════════ 16 skill-creator ═══════════ -->
+<section class="slide" id="s16">
+  <div class="eyebrow a" style="--d:0"><span class="no">15</span>現場示範 ③</div>
+  <h2 class="a" style="--d:1">用 skill-creator <span class="gold">現場做一個 Skill</span></h2>
+  <p class="lead a" style="--d:2">不用從零手寫——官方的 skill-creator 會像顧問一樣引導你：</p>
+  <div class="steps" style="margin-top:20px">
+    <div class="step gold a" style="--d:3"><div>描述你想自動化的 SOP<small>例：「客服回覆要用敬語、結尾附 LINE 官方帳號、不能承諾到貨日」</small></div></div>
+    <div class="step gold a" style="--d:4"><div>skill-creator 引導你補齊細節<small>幫你設計 description 措辭、指令結構、範例格式</small></div></div>
+    <div class="step gold a" style="--d:5"><div>產出完整 Skill 資料夾 → 上傳 → 測試<small>用真實案例測一輪，發現漏洞就回頭補充——Skill 是活的文件</small></div></div>
+  </div>
+  <div class="prompt gold a" style="--d:6">「請用 skill-creator 幫我建立一個『品牌客服語氣』Skill，規則如下：⋯⋯」</div>
+</section>
+
+<!-- ═══════════ 17 避坑 ═══════════ -->
+<section class="slide" id="s17">
+  <div class="eyebrow a" style="--d:0"><span class="no">16</span>避坑指南</div>
+  <h2 class="a" style="--d:1">Skill 不是裝越多越好</h2>
+  <div class="grid g2">
+    <div class="card a" style="--d:2"><span class="tag" style="color:var(--danger)">坑</span><h3>觸發互相打架</h3><p>功能相近的 Skill 太多時，Claude 比對描述可能啟動錯的那一個，準確度反而下降。</p></div>
+    <div class="card a" style="--d:3"><span class="tag">解</span><h3>精選 5–8 個</h3><p>挑真正符合你工作情境的就好。每個 Skill 的 description 寫得越明確、彼此界線越清楚，觸發越準。</p></div>
+    <div class="card a" style="--d:4"><span class="tag" style="color:var(--danger)">坑</span><h3>把 Skill 寫成教科書</h3><p>Claude 已經懂通用知識，不用教它「什麼是報價單」。</p></div>
+    <div class="card a" style="--d:5"><span class="tag">解</span><h3>只寫「你們家才有的」</h3><p>公司獨有的規則、價目、語氣、踩過的雷——這些才是 Skill 的價值所在。</p></div>
+  </div>
+</section>
+
+<!-- ═══════════ 18 整合流程 ═══════════ -->
+<section class="slide" id="s18">
+  <div class="eyebrow a" style="--d:0"><span class="no">17</span>整合應用</div>
+  <h2 class="a" style="--d:1">完整流程：詢價信 → 報價單，<span class="gold">一句話</span></h2>
+  <div class="pipe a" style="--d:2">
+    <div class="pnode"><span class="ic">📩</span><b>Gmail Connector</b><small>讀取客戶詢價信<br><span style="color:var(--cyan)">手：拿到資料</span></small></div>
+    <div class="arrow"></div>
+    <div class="pnode"><span class="ic">🧠</span><b>報價 SOP Skill</b><small>套用計價與折扣規則<br><span style="color:var(--gold)">腦：知道怎麼算</span></small></div>
+    <div class="arrow"></div>
+    <div class="pnode"><span class="ic">📄</span><b>DOCX Skill</b><small>產出正式報價單<br><span style="color:var(--gold)">腦：排版輸出</span></small></div>
+    <div class="arrow"></div>
+    <div class="pnode"><span class="ic">✅</span><b>你</b><small>過目 → 按下寄出<br><span style="color:var(--muted)">人：最終把關</span></small></div>
+  </div>
+  <p class="kicker a" style="--d:3">原本 <b>30 分鐘</b>的流程 → 現在 <b>2 分鐘</b>過目確認。這就是「AI 起草、人核准」的自動化。</p>
+</section>
+
+<!-- ═══════════ 19 產業應用 ═══════════ -->
+<section class="slide" id="s19">
+  <div class="eyebrow a" style="--d:0"><span class="no">18</span>產業應用</div>
+  <h2 class="a" style="--d:1">套進你的行業：三個真實場景</h2>
+  <div class="grid g3">
+    <div class="card a" style="--d:2"><span class="tag">門市維修業</span><h3>維修單自動化</h3><p>客戶 LINE 描述故障 → 「故障判斷 SOP」Skill 初判問題與零件 → 產出維修估價單 → 存進雲端硬碟建檔。</p></div>
+    <div class="card a" style="--d:3"><span class="tag">電商賣家</span><h3>客服回覆一致化</h3><p>「品牌語氣」Skill 統一所有回覆風格 → Gmail/Slack Connector 讀客訴 → 起草回覆，敬語、退換貨規則永不出錯。</p></div>
+    <div class="card a" style="--d:4"><span class="tag">課程講師</span><h3>報名到開課全流程</h3><p>Drive 讀報名表 → 「開課 SOP」Skill 產出分組名單、行前通知信 → 日曆 Connector 排定行程。</p></div>
+  </div>
+  <p class="kicker a" style="--d:5">共同公式：<b>Connector 接資料進來 → Skill 照規矩處理 → 文件 Skill 輸出成品</b>。</p>
+</section>
+
+<!-- ═══════════ 20 方案 ═══════════ -->
+<section class="slide" id="s20">
+  <div class="eyebrow a" style="--d:0"><span class="no">19</span>方案須知</div>
+  <h2 class="a" style="--d:1">開始前的誠實話：方案差異</h2>
+  <div class="a" style="--d:2">
+  <table>
+    <tr><th>功能</th><th>免費版</th><th>Pro 以上（約 US$20/月起）</th></tr>
+    <tr><td>內建文件 Skills</td><td>可用</td><td>可用，用量更大</td></tr>
+    <tr><td>Connectors 連接</td><td>部分可用</td><td>完整支援</td></tr>
+    <tr><td>上傳自訂 Skill</td><td>—</td><td>✓</td></tr>
+    <tr><td>適合對象</td><td>先體驗內建功能</td><td>要建立自家 SOP 自動化的人</td></tr>
+  </table>
+  </div>
+  <p class="kicker a" style="--d:3">建議路徑：<b>免費版先玩內建 Skills 有感 → 確定要導入再升級</b>。最新方案內容以官方為準（support.claude.com）。</p>
+</section>
+
+<!-- ═══════════ 21 行動清單 ═══════════ -->
+<section class="slide" id="s21">
+  <div class="eyebrow a" style="--d:0"><span class="no">20</span>課後行動</div>
+  <h2 class="a" style="--d:1">回去後的 7 天挑戰</h2>
+  <div class="check">
+    <div class="it a" style="--d:2">Day 1–2：連接 <b style="font-weight:500">Gmail + 日曆 + Drive</b> 三個 Connector，各下一個指令測試</div>
+    <div class="it a" style="--d:3">Day 3–4：用內建文件 Skill 產出一份<b style="font-weight:500">真的會用到的</b> Excel 或 Word</div>
+    <div class="it a" style="--d:4">Day 5–6：寫下你最常重複交代 AI 的一段話——那就是你的<b style="font-weight:500">第一個 Skill 素材</b></div>
+    <div class="it a" style="--d:5">Day 7：用 skill-creator 把它做成 Skill，實測三個真實案例</div>
+  </div>
+  <p class="kicker a" style="--d:6">做完這四步，你就<b>超越 90% 還在複製貼上的使用者</b>了。</p>
+</section>
+
+<!-- ═══════════ 22 結尾 ═══════════ -->
+<section class="slide" id="s22">
+  <svg class="flowline" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M-40,180 C300,150 420,300 720,280 S1140,160 1500,240" stroke="#E5B84B"/>
+    <path d="M-40,110 C360,80 520,220 820,200 S1200,90 1500,160" stroke="#4FC8D8"/>
+  </svg>
+  <div class="eyebrow a" style="--d:0"><span class="no">21</span>Q&A</div>
+  <h2 class="a" style="--d:1">把 SOP 交給 AI，<br>把時間留給<span class="gold">生意</span>。</h2>
+  <div class="grid g2" style="margin-top:20px;max-width:900px">
+    <div class="card a" style="--d:2"><span class="tag">官方資源</span><p style="margin-top:0">目錄總覽：claude.ai/directory<br>官方 Skills 範本：github.com/anthropics/skills<br>說明中心：support.claude.com</p></div>
+    <div class="card c a" style="--d:3"><span class="tag">課程服務</span><p style="margin-top:0">電商神助手｜AI 數位流程顧問<br>企業導入・一對一輔導・團體授課<br>歡迎課後加 LINE 討論你的自動化場景</p></div>
+  </div>
+  <p class="kicker a" style="--d:4">謝謝大家——現在，開放提問 🙋</p>
+</section>
+
+<script>
+(function(){
+  const slides=[...document.querySelectorAll('.slide')];
+  const cur=document.getElementById('cur'), total=document.getElementById('total');
+  const bar=document.getElementById('progress');
+  total.textContent=slides.length;
+  let i=0;
+  function go(n){
+    n=Math.max(0,Math.min(slides.length-1,n));
+    if(n===i && slides[i].classList.contains('active')) return;
+    slides.forEach((s,k)=>{
+      s.classList.remove('active','prev');
+      if(k<n)s.classList.add('prev');
+    });
+    i=n;
+    slides[i].classList.add('active');
+    cur.textContent=i+1;
+    bar.style.width=((i+1)/slides.length*100)+'%';
+    location.hash='s'+(i+1);
+  }
+  document.getElementById('btnNext').onclick=()=>go(i+1);
+  document.getElementById('btnPrev').onclick=()=>go(i-1);
+  addEventListener('keydown',e=>{
+    if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){e.preventDefault();go(i+1);}
+    else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();go(i-1);}
+    else if(e.key==='Home')go(0);
+    else if(e.key==='End')go(slides.length-1);
+    else if(e.key.toLowerCase()==='f'){
+      document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+    }
+  });
+  /* 觸控滑動 */
+  let tx=0,ty=0;
+  addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+  addEventListener('touchend',e=>{
+    const dx=e.changedTouches[0].clientX-tx, dy=e.changedTouches[0].clientY-ty;
+    if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)) dx<0?go(i+1):go(i-1);
+  },{passive:true});
+  /* 從網址 hash 恢復頁碼 */
+  const m=location.hash.match(/^#s(\d+)$/);
+  go(m?parseInt(m[1],10)-1:0);
+})();
+</script>
+</body>
+</html>
